@@ -157,8 +157,7 @@ pub async fn lcu_pickable_skins(handle: tauri::State<'_, LcuHandle>) -> Result<V
 
     let ids = pickable
         .as_array()
-        .map(|entries| entries.iter().filter_map(Value::as_i64).collect())
-        .unwrap_or_default();
+        .map_or_default(|entries| entries.iter().filter_map(Value::as_i64).collect());
 
     Ok(ids)
 }
@@ -925,17 +924,14 @@ fn select_selection(session: &Value, mode: &str) -> Value {
         member.and_then(|member| member.get(name)).and_then(Value::as_i64).unwrap_or(0)
     };
 
-    let bench: Vec<i64> = session
-        .get("benchChampions")
-        .and_then(Value::as_array)
-        .map(|entries| {
+    let bench: Vec<i64> =
+        session.get("benchChampions").and_then(Value::as_array).map_or_default(|entries| {
             entries
                 .iter()
                 .filter_map(|entry| entry.get("championId").and_then(Value::as_i64))
                 .filter(|id| *id > 0)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     json!({
         "in_select": true,
