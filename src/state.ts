@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 
-import { apiPatches } from './api'
+import { apiPatches, apiQueues, type QueueEntry } from './api'
 
 export const QUEUE_ARAM = 450
 
@@ -10,6 +10,7 @@ interface ContextState {
     patchesFailed: boolean
     patchesLoaded: boolean
     queue: number
+    queues: QueueEntry[]
 }
 
 export let context = reactive<ContextState>({
@@ -18,6 +19,7 @@ export let context = reactive<ContextState>({
     patchesFailed: false,
     patchesLoaded: false,
     queue: QUEUE_ARAM,
+    queues: [],
 })
 
 const CONTEXT_RETRY_MS = 5000
@@ -39,9 +41,13 @@ export async function contextInit(): Promise<void> {
     context.patchesLoaded = false
 
     try {
-        let patches = await apiPatches()
+        let [patches, queues] = await Promise.all([
+            apiPatches(),
+            apiQueues().catch(() => [] as QueueEntry[]),
+        ])
 
         context.patches = patches
+        context.queues = queues
         context.patchesLoaded = true
 
         if (!context.patch && patches.length > 0) {

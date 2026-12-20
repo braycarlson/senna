@@ -1,40 +1,12 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-# Dependencies and build output
-node_modules
-dist
-dist-ssr
 *.local
-
-# TypeScript / Vite caches
+*.log
 *.tsbuildinfo
-.vite/
-vite.config.*.timestamp-*
-.eslintcache
-
-# Editor directories and files
+.tigerstyle_cache/
 .vscode/*
 !.vscode/extensions.json
-.idea
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-# OS
-.DS_Store
-._*
-Thumbs.db
-ehthumbs.db
-[Dd]esktop.ini
-$RECYCLE.BIN/
-*.stackdump
-*~
+dist/
+node_modules/
+playwright-report/
+src-tauri/gen/schemas/
+target/
+test-results/

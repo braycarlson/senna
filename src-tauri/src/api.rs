@@ -20,17 +20,11 @@ impl ApiState {
             .build()
             .expect("http client build");
 
-        ApiState {
-            http,
-            settings: RwLock::new(settings),
-        }
+        ApiState { http, settings: RwLock::new(settings) }
     }
 
     pub(crate) fn settings_snapshot(&self) -> Settings {
-        self.settings
-            .read()
-            .expect("settings lock poisoned")
-            .clone()
+        self.settings.read().expect("settings lock poisoned").clone()
     }
 }
 
@@ -102,8 +96,13 @@ pub async fn api_patches(state: State<'_, ApiState>) -> Result<Box<RawValue>, St
 }
 
 #[tauri::command]
-pub async fn api_stats(state: State<'_, ApiState>) -> Result<Box<RawValue>, String> {
-    get_raw(&state, "/stats", &[]).await
+pub async fn api_statistics(state: State<'_, ApiState>) -> Result<Box<RawValue>, String> {
+    get_raw(&state, "/statistics", &[]).await
+}
+
+#[tauri::command]
+pub async fn api_queues(state: State<'_, ApiState>) -> Result<Box<RawValue>, String> {
+    get_raw(&state, "/queues", &[]).await
 }
 
 #[tauri::command]
@@ -111,13 +110,19 @@ pub async fn api_champions(
     state: State<'_, ApiState>,
     patch: Option<String>,
     queue: Option<i32>,
+    role: Option<String>,
+    tier: Option<String>,
+    region: Option<String>,
 ) -> Result<Box<RawValue>, String> {
     let query = [
         ("patch", patch),
         ("queue", queue.map(|value| value.to_string())),
+        ("role", role),
+        ("tier", tier),
+        ("region", region),
     ];
 
-    get_raw(&state, "/aram/champions", &query).await
+    get_raw(&state, "/champions", &query).await
 }
 
 #[tauri::command]
@@ -125,15 +130,21 @@ pub async fn api_tier(
     state: State<'_, ApiState>,
     patch: Option<String>,
     queue: Option<i32>,
+    role: Option<String>,
     games_min: Option<i64>,
+    tier: Option<String>,
+    region: Option<String>,
 ) -> Result<Box<RawValue>, String> {
     let query = [
         ("patch", patch),
         ("queue", queue.map(|value| value.to_string())),
+        ("role", role),
+        ("tier", tier),
+        ("region", region),
         ("games_min", games_min.map(|value| value.to_string())),
     ];
 
-    get_raw(&state, "/aram/tier", &query).await
+    get_raw(&state, "/tier", &query).await
 }
 
 #[allow(clippy::similar_names)]
@@ -143,11 +154,15 @@ pub async fn api_build(
     champion_id: i32,
     patch: Option<String>,
     queue: Option<i32>,
+    role: Option<String>,
+    tier: Option<String>,
 ) -> Result<Box<RawValue>, String> {
-    let path = format!("/aram/champions/{champion_id}/build");
+    let path = format!("/champions/{champion_id}/build");
     let query = [
         ("patch", patch),
         ("queue", queue.map(|value| value.to_string())),
+        ("role", role),
+        ("tier", tier),
     ];
 
     get_raw(&state, &path, &query).await
@@ -161,12 +176,16 @@ pub async fn api_matchups(
     patch: Option<String>,
     queue: Option<i32>,
     games_min: Option<i64>,
+    role: Option<String>,
+    tier: Option<String>,
 ) -> Result<Box<RawValue>, String> {
-    let path = format!("/aram/champions/{champion_id}/matchups");
+    let path = format!("/champions/{champion_id}/matchups");
 
     let query = [
         ("patch", patch),
         ("queue", queue.map(|value| value.to_string())),
+        ("role", role),
+        ("tier", tier),
         ("games_min", games_min.map(|value| value.to_string())),
     ];
 
@@ -181,12 +200,16 @@ pub async fn api_synergies(
     patch: Option<String>,
     queue: Option<i32>,
     games_min: Option<i64>,
+    role: Option<String>,
+    tier: Option<String>,
 ) -> Result<Box<RawValue>, String> {
-    let path = format!("/aram/champions/{champion_id}/synergies");
+    let path = format!("/champions/{champion_id}/synergies");
 
     let query = [
         ("patch", patch),
         ("queue", queue.map(|value| value.to_string())),
+        ("role", role),
+        ("tier", tier),
         ("games_min", games_min.map(|value| value.to_string())),
     ];
 
@@ -232,10 +255,7 @@ pub async fn api_player(
 
     let path = format!("/players/by-riot-id/{name}/{tag}");
 
-    let query = [
-        ("region", region),
-        ("limit", limit.map(|value| value.to_string())),
-    ];
+    let query = [("region", region), ("limit", limit.map(|value| value.to_string()))];
 
     get_raw(&state, &path, &query).await
 }

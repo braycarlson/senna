@@ -57,17 +57,14 @@ pub struct LcuHandle {
     pub lobby: RwLock<Value>,
     pub selection: RwLock<Value>,
     pub game_mode: RwLock<String>,
+    pub queue_id: RwLock<i32>,
     pub events: RwLock<Vec<Value>>,
 }
 
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command]
 pub fn lcu_status(handle: tauri::State<'_, LcuHandle>) -> &'static str {
-    if handle.connector.client().is_some() {
-        "connected"
-    } else {
-        "disconnected"
-    }
+    if handle.connector.client().is_some() { "connected" } else { "disconnected" }
 }
 
 #[allow(clippy::needless_pass_by_value)]
@@ -85,11 +82,7 @@ pub fn lcu_lobby(handle: tauri::State<'_, LcuHandle>) -> Value {
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command]
 pub fn lcu_selection(handle: tauri::State<'_, LcuHandle>) -> Value {
-    handle
-        .selection
-        .read()
-        .expect("selection lock poisoned")
-        .clone()
+    handle.selection.read().expect("selection lock poisoned").clone()
 }
 
 #[allow(clippy::needless_pass_by_value)]
@@ -110,9 +103,7 @@ pub async fn lcu_set_spells(
 
     let client = client_of(&handle)?;
 
-    apply_spell_pair(&client, spell_d, spell_f)
-        .await
-        .map(|_| ())
+    apply_spell_pair(&client, spell_d, spell_f).await.map(|_| ())
 }
 
 #[tauri::command]
@@ -124,10 +115,8 @@ pub async fn lcu_set_skin(handle: tauri::State<'_, LcuHandle>, skin_id: i64) -> 
     let client = client_of(&handle)?;
     let body = json!({ "selectedSkinId": skin_id });
 
-    let _: Value = client
-        .patch(MY_SELECTION_URI, &body)
-        .await
-        .map_err(|error| error.to_string())?;
+    let _: Value =
+        client.patch(MY_SELECTION_URI, &body).await.map_err(|error| error.to_string())?;
 
     Ok(())
 }
@@ -144,10 +133,7 @@ pub async fn lcu_bench_swap(
     let client = client_of(&handle)?;
     let uri = format!("{BENCH_SWAP_URI}/{champion_id}");
 
-    let _: Value = client
-        .post(&uri, &Value::Null)
-        .await
-        .map_err(|error| error.to_string())?;
+    let _: Value = client.post(&uri, &Value::Null).await.map_err(|error| error.to_string())?;
 
     Ok(())
 }
@@ -156,10 +142,8 @@ pub async fn lcu_bench_swap(
 pub async fn lcu_reroll(handle: tauri::State<'_, LcuHandle>) -> Result<(), String> {
     let client = client_of(&handle)?;
 
-    let _: Value = client
-        .post(REROLL_URI, &Value::Null)
-        .await
-        .map_err(|error| error.to_string())?;
+    let _: Value =
+        client.post(REROLL_URI, &Value::Null).await.map_err(|error| error.to_string())?;
 
     Ok(())
 }
@@ -168,10 +152,8 @@ pub async fn lcu_reroll(handle: tauri::State<'_, LcuHandle>) -> Result<(), Strin
 pub async fn lcu_pickable_skins(handle: tauri::State<'_, LcuHandle>) -> Result<Vec<i64>, String> {
     let client = client_of(&handle)?;
 
-    let pickable: Value = client
-        .get(PICKABLE_SKINS_URI)
-        .await
-        .map_err(|error| error.to_string())?;
+    let pickable: Value =
+        client.get(PICKABLE_SKINS_URI).await.map_err(|error| error.to_string())?;
 
     let ids = pickable
         .as_array()
@@ -185,10 +167,7 @@ pub async fn lcu_pickable_skins(handle: tauri::State<'_, LcuHandle>) -> Result<V
 pub async fn lcu_current_page(handle: tauri::State<'_, LcuHandle>) -> Result<Value, String> {
     let client = client_of(&handle)?;
 
-    let page: Value = client
-        .get(CURRENT_PAGE_URI)
-        .await
-        .map_err(|error| error.to_string())?;
+    let page: Value = client.get(CURRENT_PAGE_URI).await.map_err(|error| error.to_string())?;
 
     Ok(json!({
         "id": page.get("id").and_then(Value::as_i64).unwrap_or(0),
@@ -197,7 +176,7 @@ pub async fn lcu_current_page(handle: tauri::State<'_, LcuHandle>) -> Result<Val
 }
 
 #[tauri::command]
-pub async fn lcu_apply_stats_runes(
+pub async fn lcu_apply_statistics_runes(
     app: AppHandle,
     handle: tauri::State<'_, LcuHandle>,
     champion_id: i32,
@@ -208,17 +187,15 @@ pub async fn lcu_apply_stats_runes(
 
     let client = client_of(&handle)?;
     let state = app.state::<ApiState>();
-    let path = format!("/aram/champions/{champion_id}/build");
-    let build = get_json(&state, &path, &[]).await?;
+    let path = format!("/champions/{champion_id}/build");
+    let query = build_queue_query(&handle);
+    let build = get_json(&state, &path, &query).await?;
 
     apply_runes(&client, &build).await
 }
 
 fn client_of(handle: &tauri::State<'_, LcuHandle>) -> Result<Client, String> {
-    handle
-        .connector
-        .client()
-        .ok_or_else(|| "league client is not available".to_string())
+    handle.connector.client().ok_or_else(|| "league client is not available".to_string())
 }
 
 #[tauri::command]
@@ -227,10 +204,7 @@ pub async fn lcu_current_summoner(handle: tauri::State<'_, LcuHandle>) -> Result
         return Err("league client is not available".to_string());
     };
 
-    client
-        .get(SUMMONER_URI)
-        .await
-        .map_err(|error| error.to_string())
+    client.get(SUMMONER_URI).await.map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -242,10 +216,7 @@ pub async fn lcu_owned_skins(
         return Err("league client is not available".to_string());
     };
 
-    let summoner: Value = client
-        .get(SUMMONER_URI)
-        .await
-        .map_err(|error| error.to_string())?;
+    let summoner: Value = client.get(SUMMONER_URI).await.map_err(|error| error.to_string())?;
 
     let Some(summoner_id) = summoner.get("summonerId").and_then(Value::as_i64) else {
         return Err("summoner id is unavailable".to_string());
@@ -304,6 +275,7 @@ pub fn lcu_spawn(app: &AppHandle) {
         lobby: RwLock::new(Value::Array(Vec::new())),
         selection: RwLock::new(selection_cleared()),
         game_mode: RwLock::new(String::new()),
+        queue_id: RwLock::new(0),
         events: RwLock::new(Vec::new()),
     });
 
@@ -324,11 +296,7 @@ struct ListenState {
 
 impl ListenState {
     fn new() -> ListenState {
-        ListenState {
-            select_members: HashMap::new(),
-            was_in_select: false,
-            ready_seen: false,
-        }
+        ListenState { select_members: HashMap::new(), was_in_select: false, ready_seen: false }
     }
 }
 
@@ -427,9 +395,7 @@ async fn on_gameflow(
 ) {
     let phase = data.as_str().unwrap_or("");
 
-    lcu_state
-        .in_select
-        .store(phase == "ChampSelect", Ordering::Relaxed);
+    lcu_state.in_select.store(phase == "ChampSelect", Ordering::Relaxed);
 
     if phase != "ChampSelect" {
         lcu_state.applied_champion.store(0, Ordering::Relaxed);
@@ -475,11 +441,7 @@ async fn on_champ_select(
         state.select_members.clear();
         sync_game_mode(connector, lcu_state).await;
 
-        let mode = lcu_state
-            .game_mode
-            .read()
-            .expect("game mode lock poisoned")
-            .clone();
+        let mode = lcu_state.game_mode.read().expect("game mode lock poisoned").clone();
 
         push_event(
             app,
@@ -495,11 +457,7 @@ async fn on_champ_select(
         push_event(app, lcu_state, entry);
     }
 
-    let mode = lcu_state
-        .game_mode
-        .read()
-        .expect("game mode lock poisoned")
-        .clone();
+    let mode = lcu_state.game_mode.read().expect("game mode lock poisoned").clone();
 
     set_lobby(app, lcu_state, select_roster(data));
     set_selection(app, lcu_state, select_selection(data, &mode));
@@ -508,10 +466,7 @@ async fn on_champ_select(
         return;
     };
 
-    debug_assert!(
-        champion_id > 0,
-        "local champion id is positive when present"
-    );
+    debug_assert!(champion_id > 0, "local champion id is positive when present");
 
     track_champion(app, lcu_state, champion_id);
 
@@ -554,10 +509,7 @@ async fn on_ready_check(
     state: &mut ListenState,
     data: &Value,
 ) {
-    let response = data
-        .get("playerResponse")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let response = data.get("playerResponse").and_then(Value::as_str).unwrap_or("");
 
     if response == "None" && !state.ready_seen {
         state.ready_seen = true;
@@ -578,9 +530,7 @@ async fn on_ready_check(
 }
 
 fn now_ms() -> i64 {
-    let elapsed = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
+    let elapsed = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
 
     i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
 }
@@ -625,30 +575,53 @@ async fn sync_game_mode(connector: &Connector, lcu_state: &tauri::State<'_, LcuH
         return;
     };
 
-    let mode = match client.get::<Value>(GAMEFLOW_SESSION_URI).await {
-        Ok(session) => session
-            .get("gameData")
-            .and_then(|data| data.get("queue"))
-            .and_then(|queue| queue.get("gameMode"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
-        Err(_) => String::new(),
+    let (mode, queue_id) = match client.get::<Value>(GAMEFLOW_SESSION_URI).await {
+        Ok(session) => {
+            let queue = session.get("gameData").and_then(|data| data.get("queue"));
+
+            let mode = queue
+                .and_then(|queue| queue.get("gameMode"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+
+            let queue_id = queue
+                .and_then(|queue| queue.get("id"))
+                .and_then(Value::as_i64)
+                .and_then(|id| i32::try_from(id).ok())
+                .unwrap_or(0);
+
+            (mode, queue_id)
+        }
+        Err(_) => (String::new(), 0),
     };
 
-    let mut current = lcu_state
-        .game_mode
-        .write()
-        .expect("game mode lock poisoned");
+    let mut current = lcu_state.game_mode.write().expect("game mode lock poisoned");
 
     *current = mode;
+
+    drop(current);
+
+    let mut current = lcu_state.queue_id.write().expect("queue id lock poisoned");
+
+    *current = queue_id;
+}
+
+// The statistics service keys builds by queue; a queue the gameflow session
+// has not named yet (or a custom without an id) falls back to the service
+// default by omitting the parameter.
+fn build_queue_query(
+    lcu_state: &tauri::State<'_, LcuHandle>,
+) -> [(&'static str, Option<String>); 1] {
+    let queue_id = *lcu_state.queue_id.read().expect("queue id lock poisoned");
+
+    let value = if queue_id > 0 { Some(queue_id.to_string()) } else { None };
+
+    [("queue", value)]
 }
 
 fn member_states(session: &Value) -> HashMap<i64, MemberState> {
-    let local_cell = session
-        .get("localPlayerCellId")
-        .and_then(Value::as_i64)
-        .unwrap_or(-1);
+    let local_cell = session.get("localPlayerCellId").and_then(Value::as_i64).unwrap_or(-1);
 
     let Some(team) = session.get("myTeam").and_then(Value::as_array) else {
         return HashMap::new();
@@ -696,13 +669,7 @@ fn diff_select_events(previous: &mut HashMap<i64, MemberState>, session: &Value)
 
     let traded = collect_trade_events(&current, &champion_changes, &mut events);
 
-    collect_champion_events(
-        &current,
-        &champion_changes,
-        &traded,
-        first_sync,
-        &mut events,
-    );
+    collect_champion_events(&current, &champion_changes, &traded, first_sync, &mut events);
 
     *previous = current;
 
@@ -832,9 +799,7 @@ fn collect_champion_events(
 }
 
 fn track_champion(app: &AppHandle, lcu_state: &tauri::State<'_, LcuHandle>, champion_id: i32) {
-    let previous = lcu_state
-        .current_champion
-        .swap(champion_id, Ordering::Relaxed);
+    let previous = lcu_state.current_champion.swap(champion_id, Ordering::Relaxed);
 
     if champion_id == previous {
         return;
@@ -850,9 +815,7 @@ async fn champion_pipeline(app: &AppHandle, connector: &Connector, champion_id: 
 
     if champion_id != lcu_state.applied_champion.load(Ordering::Relaxed) {
         match lcu_apply(app, connector, champion_id).await {
-            Ok(()) => lcu_state
-                .applied_champion
-                .store(champion_id, Ordering::Relaxed),
+            Ok(()) => lcu_state.applied_champion.store(champion_id, Ordering::Relaxed),
             Err(error) => {
                 let _ = app.emit("lcu-error", error);
             }
@@ -862,15 +825,11 @@ async fn champion_pipeline(app: &AppHandle, connector: &Connector, champion_id: 
     if champion_id != lcu_state.skinned_champion.load(Ordering::Relaxed) {
         match lcu_apply_skin(app, connector, champion_id).await {
             Ok(SkinApply::Applied | SkinApply::Skipped) => {
-                lcu_state
-                    .skinned_champion
-                    .store(champion_id, Ordering::Relaxed);
+                lcu_state.skinned_champion.store(champion_id, Ordering::Relaxed);
             }
             Ok(SkinApply::Pending) => {}
             Err(error) => {
-                lcu_state
-                    .skinned_champion
-                    .store(champion_id, Ordering::Relaxed);
+                lcu_state.skinned_champion.store(champion_id, Ordering::Relaxed);
 
                 let _ = app.emit("lcu-error", error);
             }
@@ -885,10 +844,7 @@ async fn accept_ready_check(app: &AppHandle, connector: &Connector, data: &Value
         return;
     }
 
-    let response = data
-        .get("playerResponse")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let response = data.get("playerResponse").and_then(Value::as_str).unwrap_or("");
 
     let check_state = data.get("state").and_then(Value::as_str).unwrap_or("");
     let timer = data.get("timer").and_then(Value::as_f64).unwrap_or(0.0);
@@ -959,24 +915,14 @@ fn selection_cleared() -> Value {
 }
 
 fn select_selection(session: &Value, mode: &str) -> Value {
-    let cell = session
-        .get("localPlayerCellId")
-        .and_then(Value::as_i64)
-        .unwrap_or(-1);
+    let cell = session.get("localPlayerCellId").and_then(Value::as_i64).unwrap_or(-1);
 
-    let member = session
-        .get("myTeam")
-        .and_then(Value::as_array)
-        .and_then(|team| {
-            team.iter()
-                .find(|member| member.get("cellId").and_then(Value::as_i64) == Some(cell))
-        });
+    let member = session.get("myTeam").and_then(Value::as_array).and_then(|team| {
+        team.iter().find(|member| member.get("cellId").and_then(Value::as_i64) == Some(cell))
+    });
 
     let field = |name: &str| {
-        member
-            .and_then(|member| member.get(name))
-            .and_then(Value::as_i64)
-            .unwrap_or(0)
+        member.and_then(|member| member.get(name)).and_then(Value::as_i64).unwrap_or(0)
     };
 
     let bench: Vec<i64> = session
@@ -1012,10 +958,7 @@ fn select_selection(session: &Value, mode: &str) -> Value {
 
 fn set_selection(app: &AppHandle, lcu_state: &tauri::State<'_, LcuHandle>, selection: Value) {
     {
-        let mut current = lcu_state
-            .selection
-            .write()
-            .expect("selection lock poisoned");
+        let mut current = lcu_state.selection.write().expect("selection lock poisoned");
 
         if *current == selection {
             return;
@@ -1059,11 +1002,7 @@ async fn initial_sync(
 
         sync_game_mode(connector, lcu_state).await;
 
-        let mode = lcu_state
-            .game_mode
-            .read()
-            .expect("game mode lock poisoned")
-            .clone();
+        let mode = lcu_state.game_mode.read().expect("game mode lock poisoned").clone();
 
         set_lobby(app, lcu_state, select_roster(&session));
         set_selection(app, lcu_state, select_selection(&session, &mode));
@@ -1111,17 +1050,9 @@ async fn local_identity(client: &Client) -> (String, String) {
         return (String::new(), String::new());
     };
 
-    let puuid = summoner
-        .get("puuid")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
+    let puuid = summoner.get("puuid").and_then(Value::as_str).unwrap_or("").to_string();
 
-    let internal = summoner
-        .get("internalName")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
+    let internal = summoner.get("internalName").and_then(Value::as_str).unwrap_or("").to_string();
 
     (puuid, internal)
 }
@@ -1138,18 +1069,11 @@ fn member_name(member: &Value) -> String {
         return format!("{game_name}#{tag}");
     }
 
-    member
-        .get("summonerName")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
+    member.get("summonerName").and_then(Value::as_str).unwrap_or("").to_string()
 }
 
 fn select_roster(session: &Value) -> Value {
-    let local_cell = session
-        .get("localPlayerCellId")
-        .and_then(Value::as_i64)
-        .unwrap_or(-1);
+    let local_cell = session.get("localPlayerCellId").and_then(Value::as_i64).unwrap_or(-1);
 
     let Some(team) = session.get("myTeam").and_then(Value::as_array) else {
         return Value::Array(Vec::new());
@@ -1187,10 +1111,7 @@ fn selection_pairs(session: &Value) -> Vec<(String, String, i64)> {
         .map(|entry| {
             let puuid = entry.get("puuid").and_then(Value::as_str).unwrap_or("");
 
-            let internal = entry
-                .get("summonerInternalName")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let internal = entry.get("summonerInternalName").and_then(Value::as_str).unwrap_or("");
 
             let champion = entry.get("championId").and_then(Value::as_i64).unwrap_or(0);
 
@@ -1220,10 +1141,8 @@ fn game_roster(session: &Value, puuid: &str, internal: &str) -> Value {
     let mut players = Vec::new();
 
     for (key, team) in [("teamOne", 1), ("teamTwo", 2)] {
-        let Some(members) = session
-            .get("gameData")
-            .and_then(|data| data.get(key))
-            .and_then(Value::as_array)
+        let Some(members) =
+            session.get("gameData").and_then(|data| data.get(key)).and_then(Value::as_array)
         else {
             continue;
         };
@@ -1231,15 +1150,10 @@ fn game_roster(session: &Value, puuid: &str, internal: &str) -> Value {
         for member in members {
             let member_puuid = member.get("puuid").and_then(Value::as_str).unwrap_or("");
 
-            let member_internal = member
-                .get("summonerInternalName")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let member_internal =
+                member.get("summonerInternalName").and_then(Value::as_str).unwrap_or("");
 
-            let mut champion = member
-                .get("championId")
-                .and_then(Value::as_i64)
-                .unwrap_or(0);
+            let mut champion = member.get("championId").and_then(Value::as_i64).unwrap_or(0);
 
             if champion <= 0 {
                 champion = selections
@@ -1276,9 +1190,8 @@ fn local_champion(session: &Value) -> Option<i32> {
 fn locked_champion(session: &Value, cell: i64) -> Option<i32> {
     let team = session.get("myTeam")?.as_array()?;
 
-    let member = team
-        .iter()
-        .find(|member| member.get("cellId").and_then(Value::as_i64) == Some(cell))?;
+    let member =
+        team.iter().find(|member| member.get("cellId").and_then(Value::as_i64) == Some(cell))?;
 
     let champion = member.get("championId")?.as_i64()?;
 
@@ -1305,10 +1218,7 @@ fn hovered_champion(session: &Value, cell: i64) -> Option<i32> {
                 continue;
             }
 
-            let champion = action
-                .get("championId")
-                .and_then(Value::as_i64)
-                .unwrap_or(0);
+            let champion = action.get("championId").and_then(Value::as_i64).unwrap_or(0);
 
             if champion > 0 {
                 return i32::try_from(champion).ok();
@@ -1322,16 +1232,10 @@ fn hovered_champion(session: &Value, cell: i64) -> Option<i32> {
 fn loadout_resolve(settings: &Settings, mode: &str, champion_id: i32) -> Loadout {
     debug_assert!(champion_id > 0, "a loadout resolves for a picked champion");
 
-    let mut resolved = settings
-        .loadouts
-        .get(&champion_id)
-        .cloned()
-        .unwrap_or_default();
+    let mut resolved = settings.loadouts.get(&champion_id).cloned().unwrap_or_default();
 
-    let by_mode = settings
-        .mode_loadouts
-        .get(mode)
-        .and_then(|by_champion| by_champion.get(&champion_id));
+    let by_mode =
+        settings.mode_loadouts.get(mode).and_then(|by_champion| by_champion.get(&champion_id));
 
     let Some(entry) = by_mode else {
         return resolved;
@@ -1419,10 +1323,8 @@ fn plan_apply(settings: &Settings, loadout: &Loadout, mode: &str) -> ApplyPlan {
 
     let runes_custom = loadout.runes.clone().filter(rune_page_valid);
 
-    let items_custom = loadout
-        .items
-        .clone()
-        .filter(|blocks| blocks.iter().any(|block| !block.items.is_empty()));
+    let items_custom =
+        loadout.items.clone().filter(|blocks| blocks.iter().any(|block| !block.items.is_empty()));
 
     let wants_spells =
         (settings.auto_spells && (spell_pair.is_some() || is_aram)) || loadout.spells.is_some();
@@ -1430,14 +1332,7 @@ fn plan_apply(settings: &Settings, loadout: &Loadout, mode: &str) -> ApplyPlan {
     let wants_runes = (settings.auto_runes && is_aram) || runes_custom.is_some();
     let wants_items = (settings.auto_items && is_aram) || items_custom.is_some();
 
-    ApplyPlan {
-        spell_pair,
-        runes_custom,
-        items_custom,
-        wants_spells,
-        wants_runes,
-        wants_items,
-    }
+    ApplyPlan { spell_pair, runes_custom, items_custom, wants_spells, wants_runes, wants_items }
 }
 
 async fn lcu_apply(app: &AppHandle, connector: &Connector, champion_id: i32) -> Result<(), String> {
@@ -1447,11 +1342,7 @@ async fn lcu_apply(app: &AppHandle, connector: &Connector, champion_id: i32) -> 
     let lcu_state = app.state::<LcuHandle>();
     let settings = state.settings_snapshot();
 
-    let mode = lcu_state
-        .game_mode
-        .read()
-        .expect("game mode lock poisoned")
-        .clone();
+    let mode = lcu_state.game_mode.read().expect("game mode lock poisoned").clone();
 
     let loadout = loadout_resolve(&settings, &mode, champion_id);
     let plan = plan_apply(&settings, &loadout, &mode);
@@ -1465,9 +1356,10 @@ async fn lcu_apply(app: &AppHandle, connector: &Connector, champion_id: i32) -> 
     };
 
     let build = if plan.needs_build() {
-        let path = format!("/aram/champions/{champion_id}/build");
+        let path = format!("/champions/{champion_id}/build");
+        let query = build_queue_query(&lcu_state);
 
-        get_json(&state, &path, &[]).await?
+        get_json(&state, &path, &query).await?
     } else {
         Value::Null
     };
@@ -1487,11 +1379,7 @@ async fn apply_plan(
 ) -> Result<Applied, String> {
     debug_assert!(champion_id > 0, "apply runs for a picked champion");
 
-    let mut applied = Applied {
-        spells: false,
-        runes: false,
-        items: false,
-    };
+    let mut applied = Applied { spells: false, runes: false, items: false };
 
     if plan.wants_spells {
         applied.spells = match plan.spell_pair {
@@ -1563,12 +1451,7 @@ async fn lcu_apply_skin(
     let state = app.state::<ApiState>();
     let settings = state.settings_snapshot();
 
-    let mode = app
-        .state::<LcuHandle>()
-        .game_mode
-        .read()
-        .expect("game mode lock poisoned")
-        .clone();
+    let mode = app.state::<LcuHandle>().game_mode.read().expect("game mode lock poisoned").clone();
 
     let loadout_skin = loadout_resolve(&settings, &mode, champion_id).skin_id;
 
@@ -1601,28 +1484,20 @@ async fn lcu_apply_skin(
 }
 
 async fn pickable_skin_ids(client: &Client, champion_id: i32) -> Result<Option<Vec<i64>>, String> {
-    debug_assert!(
-        champion_id > 0,
-        "skin ids are fetched for a picked champion"
-    );
+    debug_assert!(champion_id > 0, "skin ids are fetched for a picked champion");
 
     let Ok(session) = client.get::<Value>(CHAMP_SELECT_URI).await else {
         return Ok(None);
     };
 
-    let cell = session
-        .get("localPlayerCellId")
-        .and_then(Value::as_i64)
-        .unwrap_or(-1);
+    let cell = session.get("localPlayerCellId").and_then(Value::as_i64).unwrap_or(-1);
 
     if locked_champion(&session, cell) != Some(champion_id) {
         return Ok(None);
     }
 
-    let pickable: Value = client
-        .get(PICKABLE_SKINS_URI)
-        .await
-        .map_err(|error| error.to_string())?;
+    let pickable: Value =
+        client.get(PICKABLE_SKINS_URI).await.map_err(|error| error.to_string())?;
 
     let Some(entries) = pickable.as_array() else {
         return Ok(None);
@@ -1713,10 +1588,8 @@ async fn apply_spell_pair(client: &Client, spell_a: i64, spell_b: i64) -> Result
 
     let body = json!({ "spell1Id": spell_a, "spell2Id": spell_b });
 
-    let _: Value = client
-        .patch(MY_SELECTION_URI, &body)
-        .await
-        .map_err(|error| error.to_string())?;
+    let _: Value =
+        client.patch(MY_SELECTION_URI, &body).await.map_err(|error| error.to_string())?;
 
     Ok(true)
 }
@@ -1733,10 +1606,7 @@ async fn apply_spells(client: &Client, build: &Value) -> Result<bool, String> {
 }
 
 fn page_name(build: &Value) -> String {
-    let champion = build
-        .get("champion_name")
-        .and_then(Value::as_str)
-        .unwrap_or("custom");
+    let champion = build.get("champion_name").and_then(Value::as_str).unwrap_or("custom");
 
     format!("{PAGE_NAME_PREFIX} {champion}")
 }
@@ -1746,10 +1616,7 @@ async fn apply_runes(client: &Client, build: &Value) -> Result<bool, String> {
         return Ok(false);
     };
 
-    let primary_style = page
-        .get("primary_style")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
+    let primary_style = page.get("primary_style").and_then(Value::as_i64).unwrap_or(0);
     let sub_style = page.get("sub_style").and_then(Value::as_i64).unwrap_or(0);
     let perks = page_perk_ids(page);
 
@@ -1765,19 +1632,10 @@ async fn apply_runes_custom(
     build: &Value,
     page: &RunePage,
 ) -> Result<bool, String> {
-    assert!(
-        rune_page_valid(page),
-        "custom rune page must be validated at resolve"
-    );
+    assert!(rune_page_valid(page), "custom rune page must be validated at resolve");
 
-    rune_page_write(
-        client,
-        &page_name(build),
-        page.primary_style,
-        page.sub_style,
-        &page.perks,
-    )
-    .await
+    rune_page_write(client, &page_name(build), page.primary_style, page.sub_style, &page.perks)
+        .await
 }
 
 async fn rune_page_write(
@@ -1790,10 +1648,7 @@ async fn rune_page_write(
     assert!(primary_style > 0, "a rune page needs a primary style");
     assert!(sub_style > 0, "a rune page needs a sub style");
     assert!(primary_style != sub_style, "primary and sub styles differ");
-    assert!(
-        perks.len() == PAGE_PERK_COUNT,
-        "a rune page needs nine perks"
-    );
+    assert!(perks.len() == PAGE_PERK_COUNT, "a rune page needs nine perks");
 
     let body = json!({
         "name": name,
@@ -1803,10 +1658,7 @@ async fn rune_page_write(
         "current": true,
     });
 
-    let pages: Value = client
-        .get(PERK_PAGES_URI)
-        .await
-        .map_err(|error| error.to_string())?;
+    let pages: Value = client.get(PERK_PAGES_URI).await.map_err(|error| error.to_string())?;
 
     let pages = pages.as_array().cloned().unwrap_or_default();
 
@@ -1823,18 +1675,13 @@ async fn rune_page_write(
     if let Some(id) = senna_id {
         let uri = format!("{PERK_PAGES_URI}/{id}");
 
-        let _: Value = client
-            .delete(&uri)
-            .await
-            .map_err(|error| error.to_string())?;
+        let _: Value = client.delete(&uri).await.map_err(|error| error.to_string())?;
     } else {
         ensure_page_slot(client, &pages).await?;
     }
 
-    let created: Value = client
-        .post(PERK_PAGES_URI, &body)
-        .await
-        .map_err(|error| error.to_string())?;
+    let created: Value =
+        client.post(PERK_PAGES_URI, &body).await.map_err(|error| error.to_string())?;
 
     if let Some(id) = created.get("id").and_then(Value::as_i64) {
         let _: Result<Value, _> = client.put(CURRENT_PAGE_URI, &json!(id)).await;
@@ -1844,23 +1691,14 @@ async fn rune_page_write(
 }
 
 async fn ensure_page_slot(client: &Client, pages: &[Value]) -> Result<(), String> {
-    let inventory: Value = client
-        .get(PERK_INVENTORY_URI)
-        .await
-        .map_err(|error| error.to_string())?;
+    let inventory: Value =
+        client.get(PERK_INVENTORY_URI).await.map_err(|error| error.to_string())?;
 
-    let owned = inventory
-        .get("ownedPageCount")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
+    let owned = inventory.get("ownedPageCount").and_then(Value::as_i64).unwrap_or(0);
 
     let deletable: Vec<&Value> = pages
         .iter()
-        .filter(|page| {
-            page.get("isDeletable")
-                .and_then(Value::as_bool)
-                .unwrap_or(false)
-        })
+        .filter(|page| page.get("isDeletable").and_then(Value::as_bool).unwrap_or(false))
         .collect();
 
     let deletable_count = i64::try_from(deletable.len()).unwrap_or(i64::MAX);
@@ -1871,11 +1709,7 @@ async fn ensure_page_slot(client: &Client, pages: &[Value]) -> Result<(), String
 
     let current = deletable
         .iter()
-        .find(|page| {
-            page.get("current")
-                .and_then(Value::as_bool)
-                .unwrap_or(false)
-        })
+        .find(|page| page.get("current").and_then(Value::as_bool).unwrap_or(false))
         .copied();
 
     let Some(victim) = current.or_else(|| deletable.first().copied()) else {
@@ -1888,10 +1722,7 @@ async fn ensure_page_slot(client: &Client, pages: &[Value]) -> Result<(), String
 
     let uri = format!("{PERK_PAGES_URI}/{id}");
 
-    let _: Value = client
-        .delete(&uri)
-        .await
-        .map_err(|error| error.to_string())?;
+    let _: Value = client.delete(&uri).await.map_err(|error| error.to_string())?;
 
     Ok(())
 }
@@ -1940,10 +1771,7 @@ async fn apply_items_custom(
         })
         .collect();
 
-    assert!(
-        !blocks.is_empty(),
-        "custom item blocks must be validated at resolve"
-    );
+    assert!(!blocks.is_empty(), "custom item blocks must be validated at resolve");
 
     item_set_write(client, build, champion_id, blocks).await
 }
@@ -1956,10 +1784,7 @@ async fn item_set_write(
 ) -> Result<bool, String> {
     assert!(!blocks.is_empty(), "an item set needs at least one block");
 
-    let summoner: Value = client
-        .get(SUMMONER_URI)
-        .await
-        .map_err(|error| error.to_string())?;
+    let summoner: Value = client.get(SUMMONER_URI).await.map_err(|error| error.to_string())?;
 
     let Some(summoner_id) = summoner.get("summonerId").and_then(Value::as_i64) else {
         return Ok(false);
@@ -1969,11 +1794,8 @@ async fn item_set_write(
 
     let current: Value = client.get(&uri).await.map_err(|error| error.to_string())?;
 
-    let mut sets: Vec<Value> = current
-        .get("itemSets")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let mut sets: Vec<Value> =
+        current.get("itemSets").and_then(Value::as_array).cloned().unwrap_or_default();
 
     sets.retain(|set| {
         !set.get("title")
@@ -1981,10 +1803,7 @@ async fn item_set_write(
             .is_some_and(|title| title.starts_with(PAGE_NAME_PREFIX))
     });
 
-    let champion = build
-        .get("champion_name")
-        .and_then(Value::as_str)
-        .unwrap_or("build");
+    let champion = build.get("champion_name").and_then(Value::as_str).unwrap_or("build");
 
     sets.push(json!({
         "associatedChampions": [champion_id],
@@ -2006,26 +1825,17 @@ async fn item_set_write(
         "timestamp": current.get("timestamp").cloned().unwrap_or(json!(0)),
     });
 
-    let _: Value = client
-        .put(&uri, &body)
-        .await
-        .map_err(|error| error.to_string())?;
+    let _: Value = client.put(&uri, &body).await.map_err(|error| error.to_string())?;
 
     Ok(true)
 }
 
 fn item_ids_of(entry: Option<&Value>) -> Vec<i64> {
-    let Some(items) = entry
-        .and_then(|value| value.get("items"))
-        .and_then(Value::as_array)
-    else {
+    let Some(items) = entry.and_then(|value| value.get("items")).and_then(Value::as_array) else {
         return Vec::new();
     };
 
-    items
-        .iter()
-        .filter_map(|item| item.get("id").and_then(Value::as_i64))
-        .collect()
+    items.iter().filter_map(|item| item.get("id").and_then(Value::as_i64)).collect()
 }
 
 fn flat_ids_of(list: Option<&Value>, limit: usize) -> Vec<i64> {
@@ -2033,11 +1843,7 @@ fn flat_ids_of(list: Option<&Value>, limit: usize) -> Vec<i64> {
         return Vec::new();
     };
 
-    entries
-        .iter()
-        .take(limit)
-        .filter_map(|entry| entry.get("id").and_then(Value::as_i64))
-        .collect()
+    entries.iter().take(limit).filter_map(|entry| entry.get("id").and_then(Value::as_i64)).collect()
 }
 
 fn item_block(label: &str, ids: &[i64]) -> Option<Value> {
@@ -2047,10 +1853,8 @@ fn item_block(label: &str, ids: &[i64]) -> Option<Value> {
         return None;
     }
 
-    let items: Vec<Value> = ids
-        .iter()
-        .map(|id| json!({ "count": 1, "id": id.to_string() }))
-        .collect();
+    let items: Vec<Value> =
+        ids.iter().map(|id| json!({ "count": 1, "id": id.to_string() })).collect();
 
     Some(json!({ "type": label, "items": items }))
 }

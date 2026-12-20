@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { listen } from '@tauri-apps/api/event'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ArrowLeftRight, Crosshair, Flag, Sparkles, Swords, Zap } from '@lucide/vue'
 
 import { Card } from '@/components/ui/card'
 import { apiChampions, lcuEvents, type LcuEvent } from '../api'
 import { assetsEnsureBuildIcons, championSquare, spellIcon } from '../assets'
+import { eventListen } from '../events'
 import { SPELL_NAMES } from '../spells'
 import { context } from '../state'
 import PageHeading from '../components/PageHeading.vue'
@@ -73,7 +73,7 @@ onMounted(async () => {
     void loadNames()
 
     if ('__TAURI_INTERNALS__' in window) {
-        unlisten = await listen<LcuEvent>('lcu-event', (event) => {
+        unlisten = await eventListen<LcuEvent>('lcu-event', (event) => {
             events.value.push(event.payload)
         })
 

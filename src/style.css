@@ -138,7 +138,17 @@
 }
 
 .panel {
-    @apply block gap-0 self-start rounded-xl p-4;
+    @apply block gap-0 rounded-xl p-4;
+}
+
+.panel-grid {
+    @apply grid gap-4 lg:grid-cols-2;
+}
+
+@media (min-width: 64rem) {
+    .panel-grid > .panel:last-child:nth-child(odd) {
+        grid-column: span 2;
+    }
 }
 
 .panel-title {

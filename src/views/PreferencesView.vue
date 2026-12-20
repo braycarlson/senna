@@ -295,7 +295,7 @@ onMounted(async () => {
                 <p class="mb-4 text-xs text-muted-foreground">
                     Preferences apply automatically in champ select. A mode entry overrides the
                     Any mode entry; anything unset falls back to the Settings spell pairs and the
-                    ARAM stats build.
+                    statistics build for the current queue.
                 </p>
 
                 <div class="mb-4 flex flex-wrap items-center gap-3">

@@ -1,23 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RefreshCw, Search, Users } from '@lucide/vue'
+import { onUnmounted, ref } from 'vue'
+import { RefreshCw, Search, Users, X } from '@lucide/vue'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { apiPlayer, apiPlayerRefresh, settingsGet, type PlayerProfile } from '../api'
+import { apiPlayer, apiPlayerRefresh, settingsGet } from '../api'
 import PageHeading from '../components/PageHeading.vue'
 import PlayerPanel from '../components/PlayerPanel.vue'
 import StatusPane from '../components/StatusPane.vue'
+import { lookup, recentAdd, recentRemove } from '../lookup'
 
-let riotId = ref('')
-let profile = ref<PlayerProfile | null>(null)
+const REFRESH_POLL_INTERVAL_MS = 30_000
+const REFRESH_POLL_TRIES_MAX = 10
+
 let loading = ref(false)
 let refreshing = ref(false)
-let error = ref('')
-let notice = ref('')
+
+let pollTimer: number | undefined
+let pollTries = 0
 
 function parsed(): [string, string] | null {
-    let raw = riotId.value.trim()
+    let raw = lookup.riotId.trim()
     let separator = raw.lastIndexOf('#')
 
     if (separator <= 0 || separator === raw.length - 1) return null
@@ -25,29 +28,78 @@ function parsed(): [string, string] | null {
     return [raw.slice(0, separator), raw.slice(separator + 1)]
 }
 
+function pollStop(): void {
+    if (pollTimer !== undefined) {
+        clearTimeout(pollTimer)
+        pollTimer = undefined
+    }
+
+    pollTries = 0
+}
+
+function pollSchedule(matchCountBaseline: number): void {
+    pollTimer = window.setTimeout(() => void pollCheck(matchCountBaseline), REFRESH_POLL_INTERVAL_MS)
+}
+
+async function pollCheck(matchCountBaseline: number): Promise<void> {
+    let identity = parsed()
+
+    if (!identity) return
+
+    pollTries += 1
+
+    try {
+        let settings = await settingsGet()
+        let fresh = await apiPlayer(identity[0], identity[1], settings.region)
+
+        if (fresh.matches.length > matchCountBaseline) {
+            lookup.profile = fresh
+            lookup.notice = 'New matches are in.'
+
+            pollStop()
+
+            return
+        }
+    } catch {
+        lookup.notice = ''
+    }
+
+    if (pollTries < REFRESH_POLL_TRIES_MAX) pollSchedule(matchCountBaseline)
+}
+
 async function search(): Promise<void> {
     let identity = parsed()
 
     if (!identity) {
-        error.value = 'Enter a Riot ID as name#tag.'
+        lookup.error = 'Enter a Riot ID as name#tag.'
 
         return
     }
 
+    pollStop()
+
     loading.value = true
-    error.value = ''
-    notice.value = ''
+    lookup.error = ''
+    lookup.notice = ''
 
     try {
         let settings = await settingsGet()
 
-        profile.value = await apiPlayer(identity[0], identity[1], settings.region)
+        lookup.profile = await apiPlayer(identity[0], identity[1], settings.region)
+
+        recentAdd(`${identity[0]}#${identity[1]}`)
     } catch (raised) {
-        error.value = String(raised)
-        profile.value = null
+        lookup.error = String(raised)
+        lookup.profile = null
     } finally {
         loading.value = false
     }
+}
+
+function searchRecent(entry: string): void {
+    lookup.riotId = entry
+
+    void search()
 }
 
 async function requestRefresh(): Promise<void> {
@@ -56,25 +108,30 @@ async function requestRefresh(): Promise<void> {
     if (!identity) return
 
     refreshing.value = true
-    notice.value = ''
+    lookup.notice = ''
 
     try {
         let settings = await settingsGet()
         let result = await apiPlayerRefresh(identity[0], identity[1], settings.region)
 
-        notice.value = result.queued
-            ? 'Update queued. New matches appear after the next pass.'
+        lookup.notice = result.queued
+            ? 'Update queued. Watching for new matches…'
             : 'An update is already in progress.'
+
+        pollStop()
+        pollSchedule(lookup.profile?.matches.length ?? 0)
     } catch (raised) {
-        error.value = String(raised)
+        lookup.error = String(raised)
     } finally {
         refreshing.value = false
     }
 }
+
+onUnmounted(pollStop)
 </script>
 
 <template>
-    <section v-if="!profile && !loading && !error" class="mx-auto mt-20 max-w-md">
+    <section v-if="!lookup.profile && !loading && !lookup.error" class="mx-auto mt-20 max-w-md">
         <div class="rise-in flex flex-col items-center gap-5 text-center">
             <span class="flex size-14 items-center justify-center rounded-2xl bg-primary/12 ring-1 ring-primary/25 ring-inset">
                 <Users class="size-6 text-primary" />
@@ -83,13 +140,13 @@ async function requestRefresh(): Promise<void> {
             <div>
                 <h1 class="text-2xl font-bold">Find a player</h1>
                 <p class="mt-1.5 text-[13px] text-muted-foreground">
-                    Look up ARAM match history by Riot ID.
+                    Look up match history by Riot ID.
                 </p>
             </div>
 
             <form class="flex w-full gap-2" @submit.prevent="search">
                 <Input
-                    v-model="riotId"
+                    v-model="lookup.riotId"
                     class="h-10 flex-1 bg-white/[0.02]"
                     placeholder="Riot ID, e.g. Faker#KR1"
                     spellcheck="false"
@@ -100,6 +157,27 @@ async function requestRefresh(): Promise<void> {
                     Search
                 </Button>
             </form>
+
+            <div v-if="lookup.recent.length > 0" class="flex flex-wrap justify-center gap-2">
+                <span
+                    v-for="entry in lookup.recent"
+                    :key="entry"
+                    class="flex items-center gap-1 rounded-full bg-white/[0.03] py-1 pr-1.5 pl-3 text-[13px] text-muted-foreground ring-1 ring-white/[0.06] ring-inset transition-colors hover:text-foreground"
+                >
+                    <button type="button" class="cursor-pointer" @click="searchRecent(entry)">
+                        {{ entry }}
+                    </button>
+
+                    <button
+                        type="button"
+                        class="cursor-pointer rounded-full p-0.5 hover:bg-white/[0.06]"
+                        :aria-label="`Remove ${entry}`"
+                        @click="recentRemove(entry)"
+                    >
+                        <X class="size-3" />
+                    </button>
+                </span>
+            </div>
         </div>
     </section>
 
@@ -107,7 +185,7 @@ async function requestRefresh(): Promise<void> {
         <PageHeading eyebrow="Player lookup" title="Players">
             <form class="flex gap-2" @submit.prevent="search">
                 <Input
-                    v-model="riotId"
+                    v-model="lookup.riotId"
                     class="w-64 bg-white/[0.02]"
                     placeholder="Riot ID, e.g. Faker#KR1"
                     spellcheck="false"
@@ -118,7 +196,7 @@ async function requestRefresh(): Promise<void> {
                     Search
                 </Button>
                 <Button
-                    v-if="profile"
+                    v-if="lookup.profile"
                     type="button"
                     variant="secondary"
                     :disabled="refreshing"
@@ -130,10 +208,10 @@ async function requestRefresh(): Promise<void> {
             </form>
         </PageHeading>
 
-        <StatusPane v-if="error" variant="error" :message="error" />
-        <p v-if="notice" class="rise-in mb-4 text-[13px] text-win">{{ notice }}</p>
+        <StatusPane v-if="lookup.error" variant="error" :message="lookup.error" />
+        <p v-if="lookup.notice" class="rise-in mb-4 text-[13px] text-win">{{ lookup.notice }}</p>
         <StatusPane v-if="loading" variant="loading" message="Searching the mist…" />
 
-        <PlayerPanel v-if="profile && !loading" :profile="profile" />
+        <PlayerPanel v-if="lookup.profile && !loading" :profile="lookup.profile" />
     </section>
 </template>

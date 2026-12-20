@@ -6,7 +6,6 @@ import ChampionView from './views/ChampionView.vue'
 import EventLogView from './views/EventLogView.vue'
 import HomeView from './views/HomeView.vue'
 import MatchView from './views/MatchView.vue'
-import MoversView from './views/MoversView.vue'
 import PlayerView from './views/PlayerView.vue'
 import PreferencesView from './views/PreferencesView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -17,7 +16,6 @@ export let router = createRouter({
     routes: [
         { path: '/', name: 'home', component: HomeView },
         { path: '/tier', name: 'tier', component: TierView },
-        { path: '/movers', name: 'movers', component: MoversView },
         {
             path: '/champions/:id',
             name: 'champion',

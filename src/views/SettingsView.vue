@@ -145,7 +145,7 @@ onMounted(async () => {
         <div class="rise-in flex flex-col gap-4">
             <Card class="block rounded-xl p-5">
                 <h2 class="mb-4 font-display text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                    Stats service
+                    Statistics service
                 </h2>
 
                 <div class="flex flex-col gap-4">
@@ -252,7 +252,8 @@ onMounted(async () => {
 
                         <span class="text-xs text-muted-foreground">
                             Fallback for every mode. A champion loadout pair or a mode pair below
-                            takes priority. Most played uses the ARAM stats pick.
+                            takes priority. Most played uses the statistics pick for the current
+                            queue.
                         </span>
                     </div>
 

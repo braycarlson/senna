@@ -13,7 +13,7 @@ import {
     SelectValue,
 } from '@/components/ui/select'
 import {
-    lcuApplyStatsRunes,
+    lcuApplyStatisticsRunes,
     lcuBenchSwap,
     lcuCurrentPage,
     lcuSelection,
@@ -111,7 +111,7 @@ async function reapplyRunes(): Promise<void> {
 
     applyingRunes.value = true
 
-    await run(() => lcuApplyStatsRunes(selection.value!.champion_id))
+    await run(() => lcuApplyStatisticsRunes(selection.value!.champion_id))
 
     runePage.value = await lcuCurrentPage().catch(() => null)
     applyingRunes.value = false
@@ -223,7 +223,7 @@ onUnmounted(() => {
                     @click="reapplyRunes"
                 >
                     <Sparkles class="size-4" />
-                    {{ applyingRunes ? 'Applying…' : 'Apply stats runes' }}
+                    {{ applyingRunes ? 'Applying…' : 'Apply statistics runes' }}
                 </Button>
 
                 <Button

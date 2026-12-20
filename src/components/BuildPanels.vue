@@ -42,7 +42,7 @@ let empty = computed(
 </script>
 
 <template>
-    <div v-if="!empty" class="grid gap-4 lg:grid-cols-2">
+    <div v-if="!empty" class="panel-grid">
         <Card v-if="show('core') && coreBuilds.length > 0" class="panel">
             <h2 class="panel-title">Core build</h2>
 

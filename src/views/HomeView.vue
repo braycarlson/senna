@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { listen } from '@tauri-apps/api/event'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowRight, RefreshCw } from '@lucide/vue'
 
@@ -21,6 +20,7 @@ import {
     type PlayerProfile,
 } from '../api'
 import { assetsEnsureBuildIcons, itemIcon, runeIcon, spellIcon } from '../assets'
+import { eventListen } from '../events'
 import { percent } from '../format'
 import { useDelayedLoader } from '../loading'
 import { context } from '../state'
@@ -126,16 +126,16 @@ async function loadChampion(): Promise<void> {
     }
 }
 
-watch([championId, () => context.patch], loadChampion)
+watch([championId, () => context.patch, () => context.queue], loadChampion)
 
 onMounted(async () => {
     if ('__TAURI_INTERNALS__' in window) {
         unlisteners = await Promise.all([
-            listen<number>('lcu-champion', (event) => {
+            eventListen<number>('lcu-champion', (event) => {
                 championId.value = event.payload
             }),
 
-            listen<LobbyPlayer[]>('lcu-lobby', (event) => {
+            eventListen<LobbyPlayer[]>('lcu-lobby', (event) => {
                 roster.value = event.payload
             }),
         ])

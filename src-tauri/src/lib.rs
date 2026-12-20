@@ -10,11 +10,7 @@ use crate::settings::{Settings, settings_load, settings_save};
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command]
 fn settings_get(state: State<'_, ApiState>) -> Settings {
-    state
-        .settings
-        .read()
-        .expect("settings lock poisoned")
-        .clone()
+    state.settings.read().expect("settings lock poisoned").clone()
 }
 
 #[allow(clippy::needless_pass_by_value)]
@@ -58,7 +54,7 @@ pub fn run() {
             settings_get,
             settings_set,
             lcu::lcu_status,
-            lcu::lcu_apply_stats_runes,
+            lcu::lcu_apply_statistics_runes,
             lcu::lcu_bench_swap,
             lcu::lcu_current_champion,
             lcu::lcu_current_page,
@@ -72,7 +68,8 @@ pub fn run() {
             lcu::lcu_set_skin,
             lcu::lcu_set_spells,
             api::api_patches,
-            api::api_stats,
+            api::api_queues,
+            api::api_statistics,
             api::api_champions,
             api::api_tier,
             api::api_build,

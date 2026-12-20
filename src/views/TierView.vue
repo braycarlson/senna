@@ -16,6 +16,7 @@ import {
 import { apiTier, type ChampionRow } from '../api'
 import { percent } from '../format'
 import { useDelayedLoader } from '../loading'
+import { ROLES, queueHasRoles, queueLabel } from '../queues'
 import { context } from '../state'
 import ChampAvatar from '../components/ChampAvatar.vue'
 import LoadingPane from '../components/LoadingPane.vue'
@@ -51,6 +52,7 @@ let previousRanks = ref<Map<number, number>>(new Map())
 let { loading, showLoader, begin, end } = useDelayedLoader()
 let error = ref('')
 let filter = ref('')
+let role = ref('')
 let sortKey = ref<SortKey>('win_rate')
 let sortDescending = ref(true)
 
@@ -125,7 +127,7 @@ async function load(): Promise<void> {
     error.value = ''
 
     try {
-        rows.value = await apiTier(context.patch, context.queue)
+        rows.value = await apiTier(context.patch, context.queue, role.value || undefined)
     } catch (raised) {
         error.value = String(raised)
     } finally {
@@ -139,7 +141,11 @@ async function load(): Promise<void> {
     if (index < 0 || index + 1 >= context.patches.length) return
 
     try {
-        let previous = await apiTier(context.patches[index + 1], context.queue)
+        let previous = await apiTier(
+            context.patches[index + 1],
+            context.queue,
+            role.value || undefined,
+        )
 
         previousRanks.value = new Map(previous.map((row, rank) => [row.champion_id, rank + 1]))
     } catch {
@@ -147,12 +153,24 @@ async function load(): Promise<void> {
     }
 }
 
-watch(() => context.patch, load, { immediate: true })
+watch(
+    () => [context.patch, context.queue, role.value],
+    () => {
+        if (!queueHasRoles(context.queue) && role.value !== '') {
+            role.value = ''
+
+            return
+        }
+
+        void load()
+    },
+    { immediate: true },
+)
 </script>
 
 <template>
     <section class="mx-auto max-w-5xl">
-        <PageHeading eyebrow="Champion tier list" title="ARAM standings">
+        <PageHeading eyebrow="Champion tier list" :title="`${queueLabel(context.queue)} standings`">
             <span v-if="visible.length > 0" class="stat-mono text-xs text-muted-foreground">
                 {{ visible.length }} champions · patch {{ context.patch }}
             </span>
@@ -164,40 +182,57 @@ watch(() => context.patch, load, { immediate: true })
                 v-else-if="context.patchesFailed"
                 key="unreachable"
                 variant="error"
-                message="Could not reach the stats service. Check the base URL in Settings."
+                message="Could not reach the statistics service. Check the base URL in Settings."
             />
             <StatusPane
                 v-else-if="serviceEmpty"
                 key="no-patches"
                 variant="empty"
-                message="The service has no patch data yet. Stats appear once enough matches have been gathered."
+                message="The service has no patch data yet. Statistics appear once enough matches have been gathered."
             />
 
             <LoadingPane
                 v-else-if="loading && showLoader"
                 key="loading"
                 class="min-h-[60vh]"
-                message="Loading stats…"
+                message="Loading statistics…"
             />
 
             <div v-else-if="loading" key="pending" class="min-h-[60vh]"></div>
 
             <div v-else key="content">
-                <div class="relative mb-4 max-w-72">
-                    <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/60" />
-                    <Input
-                        v-model="filter"
-                        class="bg-white/[0.02] pl-9"
-                        placeholder="Filter champions"
-                        spellcheck="false"
-                        autocomplete="off"
-                    />
+                <div class="mb-4 flex flex-wrap items-center gap-3">
+                    <div class="relative max-w-72 flex-1">
+                        <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/60" />
+                        <Input
+                            v-model="filter"
+                            class="bg-white/[0.02] pl-9"
+                            placeholder="Filter champions"
+                            spellcheck="false"
+                            autocomplete="off"
+                        />
+                    </div>
+
+                    <div v-if="queueHasRoles(context.queue)" class="flex gap-1.5">
+                        <button
+                            v-for="entry in ROLES"
+                            :key="entry.id"
+                            type="button"
+                            class="cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors"
+                            :class="role === entry.id
+                                ? 'bg-primary/15 text-primary ring-primary/30'
+                                : 'text-muted-foreground ring-white/[0.06] hover:text-foreground'"
+                            @click="role = entry.id"
+                        >
+                            {{ entry.label }}
+                        </button>
+                    </div>
                 </div>
 
                 <StatusPane
                     v-if="rows.length === 0"
                     variant="empty"
-                    message="No games for this patch yet. Stats appear once enough matches have been gathered."
+                    message="No games for this patch yet. Statistics appear once enough matches have been gathered."
                 />
                 <StatusPane
                     v-else-if="visible.length === 0"

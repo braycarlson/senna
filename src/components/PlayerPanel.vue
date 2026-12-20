@@ -15,7 +15,7 @@ import {
 import type { PlayerProfile } from '../api'
 import { percent } from '../format'
 import ChampAvatar from './ChampAvatar.vue'
-import StatTile from './StatTile.vue'
+import StatisticTile from './StatisticTile.vue'
 import WinMeter from './WinMeter.vue'
 
 let props = defineProps<{ profile: PlayerProfile }>()
@@ -56,14 +56,14 @@ function timeAgo(epochMs: number): string {
 
 <template>
     <div class="rise-in flex flex-col gap-4">
-        <div v-if="totals.games > 0" class="grid grid-cols-2 gap-3 min-[720px]:grid-cols-4">
-            <StatTile label="games recorded" :value="totals.games.toLocaleString()" />
-            <StatTile label="wins" :value="totals.wins.toLocaleString()" />
-            <StatTile label="win rate" :value="`${percent(totals.rate)}%`" />
-            <StatTile label="most played" :value="topChampion?.champion_name ?? ''" />
+        <div v-if="totals.games > 0" class="grid grid-cols-2 gap-4 min-[720px]:grid-cols-4">
+            <StatisticTile label="games recorded" :value="totals.games.toLocaleString()" />
+            <StatisticTile label="wins" :value="totals.wins.toLocaleString()" />
+            <StatisticTile label="win rate" :value="`${percent(totals.rate)}%`" />
+            <StatisticTile label="most played" :value="topChampion?.champion_name ?? ''" />
         </div>
 
-        <div class="grid items-start gap-4 min-[1100px]:grid-cols-2">
+        <div class="grid gap-4 min-[1100px]:grid-cols-2">
             <Card class="gap-0 overflow-hidden rounded-xl py-0">
                 <h2 class="border-b bg-white/[0.02] px-4 py-3 font-display text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
                     Champions

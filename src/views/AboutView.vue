@@ -2,20 +2,20 @@
 import { onMounted, ref } from 'vue'
 
 import { Card } from '@/components/ui/card'
-import { apiStats, type ServiceStats } from '../api'
+import { apiStatistics, type ServiceStatistics } from '../api'
 import PageHeading from '../components/PageHeading.vue'
-import StatTile from '../components/StatTile.vue'
+import StatisticTile from '../components/StatisticTile.vue'
 
 const VERSION = '0.1.0'
 
-let stats = ref<ServiceStats | null>(null)
-let statsFailed = ref(false)
+let statistics = ref<ServiceStatistics | null>(null)
+let statisticsFailed = ref(false)
 
 onMounted(async () => {
     try {
-        stats.value = await apiStats()
+        statistics.value = await apiStatistics()
     } catch {
-        statsFailed.value = true
+        statisticsFailed.value = true
     }
 })
 </script>
@@ -31,9 +31,10 @@ onMounted(async () => {
                 </h2>
 
                 <p class="text-[13px] leading-relaxed text-muted-foreground">
-                    senna is an ARAM companion for the Howling Abyss. It ranks champions by real
-                    match results, shows builds, runes, and matchups per champion, and applies
-                    your runes, summoner spells, and skins automatically in champ select.
+                    senna is a League of Legends companion. It ranks champions by real match
+                    results across every queue, shows builds, runes, and matchups per champion,
+                    and applies your runes, summoner spells, and skins automatically in champ
+                    select.
                 </p>
 
                 <p class="mt-3 text-[13px] text-muted-foreground">
@@ -46,24 +47,37 @@ onMounted(async () => {
                     The data
                 </h2>
 
-                <p v-if="statsFailed" class="text-[13px] text-muted-foreground">
-                    Service stats are unavailable. The stats service could not be reached at the
+                <p v-if="statisticsFailed" class="text-[13px] text-muted-foreground">
+                    Service statistics are unavailable. The statistics service could not be reached at the
                     configured base URL.
                 </p>
 
-                <template v-else-if="stats">
+                <template v-else-if="statistics">
                     <p class="mb-4 text-[13px] leading-relaxed text-muted-foreground">
-                        Stats are built from ARAM matches gathered continuously from the Riot API.
+                        Statistics are built from matches gathered continuously from the Riot API.
                         Numbers below cover everything on record so far.
                     </p>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        <StatTile label="matches" :value="stats.counts.matches_stored.toLocaleString()" />
-                        <StatTile label="player records" :value="stats.counts.participants_stored.toLocaleString()" />
-                        <StatTile label="players indexed" :value="stats.counts.accounts_done.toLocaleString()" />
-                        <StatTile label="players queued" :value="stats.counts.accounts_pending.toLocaleString()" />
+                    <div class="grid grid-cols-2 gap-4">
+                        <StatisticTile label="matches" :value="statistics.counts.matches_stored.toLocaleString()" />
+                        <StatisticTile label="player records" :value="statistics.counts.participants_stored.toLocaleString()" />
+                        <StatisticTile label="players indexed" :value="statistics.counts.accounts_done.toLocaleString()" />
+                        <StatisticTile label="players queued" :value="statistics.counts.accounts_pending.toLocaleString()" />
                     </div>
                 </template>
+            </Card>
+
+            <Card class="block rounded-xl p-5">
+                <h2 class="mb-3 font-display text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                    Legal
+                </h2>
+
+                <p class="text-[13px] leading-relaxed text-muted-foreground">
+                    senna is not endorsed by Riot Games and does not reflect the views or
+                    opinions of Riot Games or anyone officially involved in producing or
+                    managing Riot Games properties. Riot Games and all associated properties
+                    are trademarks or registered trademarks of Riot Games, Inc.
+                </p>
             </Card>
         </div>
     </section>

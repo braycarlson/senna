@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { listen } from '@tauri-apps/api/event'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -12,12 +11,20 @@ import {
     Settings,
     SlidersHorizontal,
     Snowflake,
-    TrendingUp,
     Users,
 } from '@lucide/vue'
 
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
 import { lcuCurrentSummoner, lcuStatus, type CurrentSummoner } from './api'
-import { context } from './state'
+import { eventListen } from './events'
+import { queueLabel } from './queues'
+import { QUEUE_ARAM, context } from './state'
 import { toast, toastShow } from './toast'
 
 interface AppliedPayload {
@@ -32,7 +39,6 @@ interface AppliedPayload {
 const NAV_ITEMS = [
     { icon: House, label: 'Home', to: '/', exact: true },
     { icon: Crown, label: 'Tier list', to: '/tier', exact: false },
-    { icon: TrendingUp, label: 'Movers', to: '/movers', exact: false },
     { icon: Users, label: 'Players', to: '/player', exact: false },
     { icon: SlidersHorizontal, label: 'Preferences', to: '/preferences', exact: false },
     { icon: ScrollText, label: 'Event log', to: '/events', exact: false },
@@ -48,6 +54,39 @@ function navActive(item: (typeof NAV_ITEMS)[number]): boolean {
 
 let lcu = ref('disconnected')
 let summoner = ref<CurrentSummoner | null>(null)
+
+let queueOptions = computed(() => {
+    let merged = new Map<number, { games: number, game_mode: string }>()
+
+    for (let entry of context.queues) {
+        let current = merged.get(entry.queue_id)
+
+        merged.set(entry.queue_id, {
+            games: (current?.games ?? 0) + entry.games,
+            game_mode: current?.game_mode ?? entry.game_mode,
+        })
+    }
+
+    let options = [...merged.entries()]
+        .filter(([, value]) => value.games > 0)
+        .sort((a, b) => b[1].games - a[1].games)
+        .map(([queue_id, value]) => ({
+            queue_id,
+            label: queueLabel(queue_id, value.game_mode),
+        }))
+
+    if (options.length === 0) {
+        return [{ queue_id: QUEUE_ARAM, label: queueLabel(QUEUE_ARAM) }]
+    }
+
+    return options
+})
+
+function queueSelect(value: unknown): void {
+    let queue = Number(value)
+
+    if (Number.isFinite(queue) && queue > 0) context.queue = queue
+}
 
 let lcuLabel = computed(() => {
     if (lcu.value === 'connected' && summoner.value) {
@@ -73,13 +112,13 @@ async function syncSummoner(): Promise<void> {
 
 onMounted(async () => {
     await Promise.all([
-        listen<string>('lcu-status', (event) => {
+        eventListen<string>('lcu-status', (event) => {
             lcu.value = event.payload
 
             void syncSummoner()
         }),
 
-        listen<AppliedPayload>('lcu-applied', (event) => {
+        eventListen<AppliedPayload>('lcu-applied', (event) => {
             let target = event.payload.champion_name ?? `champion ${event.payload.champion_id}`
             let parts = []
 
@@ -92,11 +131,11 @@ onMounted(async () => {
             toastShow(`Applied ${parts.join(' + ')} for ${target}`, 'ok')
         }),
 
-        listen<string>('lcu-error', (event) => {
+        eventListen<string>('lcu-error', (event) => {
             toastShow(`Champ select: ${event.payload}`, 'error')
         }),
 
-        listen('lcu-accepted', () => {
+        eventListen('lcu-accepted', () => {
             toastShow('Accepted the match.', 'ok')
         }),
     ])
@@ -132,6 +171,22 @@ onMounted(async () => {
             </nav>
 
             <div class="mt-auto flex flex-col gap-2.5 px-4 pb-5">
+                <Select :model-value="String(context.queue)" @update:model-value="queueSelect">
+                    <SelectTrigger class="w-full bg-white/[0.03] text-xs ring-1 ring-white/[0.04] ring-inset">
+                        <SelectValue :placeholder="queueLabel(context.queue)" />
+                    </SelectTrigger>
+
+                    <SelectContent>
+                        <SelectItem
+                            v-for="option in queueOptions"
+                            :key="option.queue_id"
+                            :value="String(option.queue_id)"
+                        >
+                            {{ option.label }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
+
                 <div
                     v-if="context.patch"
                     class="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-2.5 ring-1 ring-white/[0.04] ring-inset"

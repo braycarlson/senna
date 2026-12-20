@@ -39,10 +39,7 @@ where
 
     let blocks = parsed.map(|format| match format {
         ItemsFormat::Blocks(blocks) => blocks,
-        ItemsFormat::Flat(items) => vec![ItemBlock {
-            name: "Preferred build".to_string(),
-            items,
-        }],
+        ItemsFormat::Flat(items) => vec![ItemBlock { name: "Preferred build".to_string(), items }],
     });
 
     Ok(blocks)
@@ -119,10 +116,7 @@ impl Default for Settings {
 }
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| error.to_string())?;
+    let dir = app.path().app_config_dir().map_err(|error| error.to_string())?;
 
     Ok(dir.join(SETTINGS_FILE_NAME))
 }
@@ -164,10 +158,7 @@ mod tests {
         let raw = r#"{"base_url":"http://x","token":"","region":"NA1","auto_runes":true,"auto_spells":true,"auto_items":true,"default_spells":[4,6],"random_skin":true,"loadouts":{"12":{"skin_id":12003,"spells":[4,6]}}}"#;
         let settings: Settings = serde_json::from_str(raw).expect("settings parse");
 
-        assert_eq!(
-            settings.loadouts.get(&12).expect("loadout").spells,
-            Some((4, 6))
-        );
+        assert_eq!(settings.loadouts.get(&12).expect("loadout").spells, Some((4, 6)));
 
         let out = serde_json::to_string(&settings).expect("settings serialize");
 
@@ -200,10 +191,7 @@ mod tests {
 
         let out = serde_json::to_string(&settings).expect("settings serialize");
 
-        assert!(
-            out.contains("\"mode_loadouts\""),
-            "mode loadouts lost: {out}"
-        );
+        assert!(out.contains("\"mode_loadouts\""), "mode loadouts lost: {out}");
     }
 
     #[test]

@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(optimized, windows_subsystem = "windows")]
 
 fn main() {
     senna_lib::run();

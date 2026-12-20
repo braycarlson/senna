@@ -33,9 +33,19 @@ export interface Settings {
     mode_loadouts: Record<string, Record<number, Loadout>>
 }
 
+export interface QueueEntry {
+    queue_id: number
+    game_mode: string
+    mutators: string
+    games: number
+    first_seen: number
+    last_seen: number
+}
+
 export interface ChampionRow {
     champion_id: number
     champion_name: string
+    team_position: string
     games: number
     wins: number
     win_rate: number
@@ -171,6 +181,7 @@ export interface MatchParticipant {
     champion_id: number
     champion_name: string
     team_id: number
+    tier: string
     win: boolean
     kills: number
     deaths: number
@@ -209,7 +220,7 @@ export interface CrawlCounts {
     participants_stored: number
 }
 
-export interface ServiceStats {
+export interface ServiceStatistics {
     counts: CrawlCounts
     patches: string[]
 }
@@ -333,18 +344,20 @@ async function invokeBrowser<T>(command: string, args: Record<string, unknown> =
             return browserFetch(`/matches/${String(args.matchId)}`)
         case 'api_patches':
             return browserFetch('/patches')
-        case 'api_stats':
-            return browserFetch('/stats')
+        case 'api_queues':
+            return browserFetch('/queues')
+        case 'api_statistics':
+            return browserFetch('/statistics')
         case 'api_champions':
-            return browserFetch(`/aram/champions${browserQuery({ patch: args.patch, queue: args.queue })}`)
+            return browserFetch(`/champions${browserQuery({ patch: args.patch, queue: args.queue, role: args.role, tier: args.tier, region: args.region })}`)
         case 'api_tier':
-            return browserFetch(`/aram/tier${browserQuery({ patch: args.patch, queue: args.queue, games_min: args.gamesMin })}`)
+            return browserFetch(`/tier${browserQuery({ patch: args.patch, queue: args.queue, role: args.role, tier: args.tier, region: args.region, games_min: args.gamesMin })}`)
         case 'api_build':
-            return browserFetch(`/aram/champions/${String(args.championId)}/build${browserQuery({ patch: args.patch, queue: args.queue })}`)
+            return browserFetch(`/champions/${String(args.championId)}/build${browserQuery({ patch: args.patch, queue: args.queue, role: args.role, tier: args.tier })}`)
         case 'api_matchups':
-            return browserFetch(`/aram/champions/${String(args.championId)}/matchups${browserQuery({ patch: args.patch, queue: args.queue, games_min: args.gamesMin })}`)
+            return browserFetch(`/champions/${String(args.championId)}/matchups${browserQuery({ patch: args.patch, queue: args.queue, role: args.role, tier: args.tier, games_min: args.gamesMin })}`)
         case 'api_synergies':
-            return browserFetch(`/aram/champions/${String(args.championId)}/synergies${browserQuery({ patch: args.patch, queue: args.queue, games_min: args.gamesMin })}`)
+            return browserFetch(`/champions/${String(args.championId)}/synergies${browserQuery({ patch: args.patch, queue: args.queue, role: args.role, tier: args.tier, games_min: args.gamesMin })}`)
         case 'api_player':
             return browserFetch(`/players/by-riot-id/${String(args.name)}/${String(args.tag)}${browserQuery({ region: args.region, limit: args.limit })}`)
         case 'api_player_refresh':
@@ -391,31 +404,32 @@ export let settingsSet = (settings: Settings) => {
 }
 
 export let apiPatches = () => cached('patches', () => invoke<string[]>('api_patches'))
-export let apiStats = () => invoke<ServiceStats>('api_stats')
+export let apiQueues = () => cached('queues', () => invoke<QueueEntry[]>('api_queues'))
+export let apiStatistics = () => invoke<ServiceStatistics>('api_statistics')
 
-export let apiChampions = (patch?: string, queue?: number) =>
-    cached(`champions:${patch}:${queue}`, () =>
-        invoke<ChampionRow[]>('api_champions', { patch, queue }),
+export let apiChampions = (patch?: string, queue?: number, role?: string, tier?: string, region?: string) =>
+    cached(`champions:${patch}:${queue}:${role}:${tier}:${region}`, () =>
+        invoke<ChampionRow[]>('api_champions', { patch, queue, role, tier, region }),
     )
 
-export let apiTier = (patch?: string, queue?: number, gamesMin?: number) =>
-    cached(`tier:${patch}:${queue}:${gamesMin}`, () =>
-        invoke<ChampionRow[]>('api_tier', { patch, queue, gamesMin }),
+export let apiTier = (patch?: string, queue?: number, role?: string, gamesMin?: number, tier?: string, region?: string) =>
+    cached(`tier:${patch}:${queue}:${role}:${gamesMin}:${tier}:${region}`, () =>
+        invoke<ChampionRow[]>('api_tier', { patch, queue, role, gamesMin, tier, region }),
     )
 
-export let apiBuild = (championId: number, patch?: string, queue?: number) =>
-    cached(`build:${championId}:${patch}:${queue}`, () =>
-        invoke<ChampionBuild>('api_build', { championId, patch, queue }),
+export let apiBuild = (championId: number, patch?: string, queue?: number, role?: string, tier?: string) =>
+    cached(`build:${championId}:${patch}:${queue}:${role}:${tier}`, () =>
+        invoke<ChampionBuild>('api_build', { championId, patch, queue, role, tier }),
     )
 
-export let apiMatchups = (championId: number, patch?: string, queue?: number, gamesMin?: number) =>
-    cached(`matchups:${championId}:${patch}:${queue}:${gamesMin}`, () =>
-        invoke<PairRow[]>('api_matchups', { championId, patch, queue, gamesMin }),
+export let apiMatchups = (championId: number, patch?: string, queue?: number, gamesMin?: number, role?: string, tier?: string) =>
+    cached(`matchups:${championId}:${patch}:${queue}:${gamesMin}:${role}:${tier}`, () =>
+        invoke<PairRow[]>('api_matchups', { championId, patch, queue, gamesMin, role, tier }),
     )
 
-export let apiSynergies = (championId: number, patch?: string, queue?: number, gamesMin?: number) =>
-    cached(`synergies:${championId}:${patch}:${queue}:${gamesMin}`, () =>
-        invoke<PairRow[]>('api_synergies', { championId, patch, queue, gamesMin }),
+export let apiSynergies = (championId: number, patch?: string, queue?: number, gamesMin?: number, role?: string, tier?: string) =>
+    cached(`synergies:${championId}:${patch}:${queue}:${gamesMin}:${role}:${tier}`, () =>
+        invoke<PairRow[]>('api_synergies', { championId, patch, queue, gamesMin, role, tier }),
     )
 
 export let apiPlayer = (name: string, tag: string, region?: string, limit?: number) =>
@@ -462,10 +476,10 @@ export let lcuBenchSwap = (championId: number) => {
 
 export let lcuReroll = () => invoke<void>('lcu_reroll')
 
-export let lcuApplyStatsRunes = (championId: number) => {
+export let lcuApplyStatisticsRunes = (championId: number) => {
     if (championId <= 0) throw new Error('champion id must be positive')
 
-    return invoke<boolean>('lcu_apply_stats_runes', { championId })
+    return invoke<boolean>('lcu_apply_statistics_runes', { championId })
 }
 export let lcuCurrentSummoner = () => invoke<CurrentSummoner>('lcu_current_summoner')
 export let lcuOwnedSkins = (championId: number) => invoke<number[]>('lcu_owned_skins', { championId })

@@ -115,7 +115,7 @@ async function load(): Promise<void> {
     playerRows.value = new Map(playerRows.value)
 }
 
-watch([() => props.roster, () => context.patch], load, { immediate: true })
+watch([() => props.roster, () => context.patch, () => context.queue], load, { immediate: true })
 </script>
 
 <template>

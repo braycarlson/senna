@@ -15,6 +15,7 @@ import {
 } from '../api'
 import { assetsEnsureBuildIcons } from '../assets'
 import { percent, thousands } from '../format'
+import { queueLabel } from '../queues'
 import { context } from '../state'
 import BuildPanels from '../components/BuildPanels.vue'
 import ChampAvatar from '../components/ChampAvatar.vue'
@@ -124,7 +125,7 @@ async function load(): Promise<void> {
     }
 }
 
-watch([() => context.patch, championId], load, { immediate: true })
+watch([() => context.patch, () => context.queue, championId], load, { immediate: true })
 </script>
 
 <template>
@@ -133,7 +134,7 @@ watch([() => context.patch, championId], load, { immediate: true })
         <StatusPane
             v-else-if="context.patchesFailed"
             variant="error"
-            message="Could not reach the stats service. Check the base URL in Settings."
+            message="Could not reach the statistics service. Check the base URL in Settings."
         />
         <StatusPane
             v-else-if="serviceEmpty"
@@ -159,7 +160,9 @@ watch([() => context.patch, championId], load, { immediate: true })
                             </h1>
 
                             <div class="flex items-center gap-2">
-                                <Badge class="bg-primary font-semibold text-primary-foreground">ARAM</Badge>
+                                <Badge class="bg-primary font-semibold text-primary-foreground">
+                                    {{ queueLabel(context.queue) }}
+                                </Badge>
                                 <Badge variant="secondary">Patch {{ build.patch }}</Badge>
                             </div>
                         </div>
@@ -271,7 +274,7 @@ watch([() => context.patch, championId], load, { immediate: true })
                 <TabsContent v-if="buildEmpty" value="build">
                     <StatusPane
                         variant="empty"
-                        message="No data for this champion on this patch yet. Stats appear once enough matches have been gathered."
+                        message="No data for this champion on this patch yet. Statistics appear once enough matches have been gathered."
                     />
                 </TabsContent>
 
@@ -283,7 +286,7 @@ watch([() => context.patch, championId], load, { immediate: true })
                     <BuildPanels :build="build" :sections="['page', 'styles']" />
                 </TabsContent>
 
-                <TabsContent value="counters" class="grid gap-4 lg:grid-cols-2">
+                <TabsContent value="counters" class="panel-grid">
                     <Card v-if="hardestMatchups.length > 0" class="panel">
                         <h2 class="panel-title">Hardest matchups</h2>
 
