@@ -1,0 +1,2 @@
+extend_select = ["TS022", "TS026"]
+extend_exclude = ["src/components/ui/**"]
